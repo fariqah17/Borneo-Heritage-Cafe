@@ -1,0 +1,5 @@
+# Tested with Python 3.10+
+# tkinter and sqlite3 are built into standard desktop Python distributions.
+reportlab>=4.0
+qrcode[pil]>=7.4
+Pillow>=10.0

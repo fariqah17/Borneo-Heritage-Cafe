@@ -1,0 +1,44 @@
+digraph HawkerHub {
+  graph [label="PASAR SAMA - SAMARAHAN HAWKER HUB — CLASS & MODULE OVERVIEW", labelloc=t, fontsize=23,
+         fontname="DejaVu Sans", fontcolor="#351a38", bgcolor="#ffffff", pad="0.35", nodesep="0.50", ranksep="0.75", splines=ortho];
+  node [shape=record, fontname="DejaVu Sans", fontsize=11, color="#9fc6c4", fontcolor="#351a38", style="rounded,filled", fillcolor="#f2f7f8", margin="0.15,0.11"];
+  edge [color="#5a9390", arrowsize=0.7, penwidth=1.5, fontname="DejaVu Sans", fontsize=9];
+  subgraph cluster_frontend {
+    label="INTERFACES"; color="#cadde0"; style="rounded";
+    gui [label="{VisualHawkerApp (Tkinter)|+ show_page()\l+ page_explore()\l+ page_cart()\l+ page_mobile()\l}"];
+    web [label="{MobileServer (HTTP)|+ start()\l+ stop()\l}"];
+  }
+  subgraph cluster_services {
+    label="BUSINESS RULES"; color="#cadde0"; style="rounded";
+    service [fillcolor="#e4f2ef", color="#6d2b69",label="{HawkerService|+ place_order()\l+ confirm_demo_payment()\l+ stall_ready()\l+ fulfill_order()\l+ redeem_points()\l}"];
+    basket [label="{Basket|+ add()\l+ subtotal()\l}"];
+    fulfilment [label="{Fulfillment|− _table_number\l+ delivery_fee()\l}"];
+    model [label="{MenuItem|− _name\l− _price_cents\l− _stock\l+ line_total()\l}"];
+    stall [label="{Stall|− _name\l+ display_name()\l}"];
+    member [label="{Member|− _points\l+ can_redeem()\l+ points_for_completed_order()\l}"];
+    payment_dir [label="{PaymentDirectory|+ defaults() [class method]\l+ guidance()\l}"];
+  }
+  subgraph cluster_data {
+    label="PERSISTENCE & DOCUMENTS"; color="#cadde0"; style="rounded";
+    database [label="{HubDatabase (SQLite)|+ setup()\l+ connect()\l+ query()\l}"];
+    receipts [label="{Receipt exports|+ export_receipt_pdf()\l+ export_member_card()\l}"];
+  }
+  subgraph cluster_payment {
+    label="PAYMENT OBJECTS (ALL DEMONSTRATIONS)"; color="#cadde0"; style="rounded";
+    abstract [fillcolor="#fef4e3", color="#d7ab5e", label="{PaymentMethod «abstract»|+ label() [abstract]\l+ instructions() [abstract]\l}"];
+    cash [label="CashPayment"];
+    digital [label="DigitalPayment"];
+    card [label="CardPayment"];
+    qr [label="QRPayment"];
+    duit [label="DuitNowPayment"];
+    wallet [label="EWalletPayment"];
+    transfer [label="OnlinePayment"];
+  }
+  gui -> service; web -> service; service -> database;
+  gui -> receipts [style=dashed];
+  service -> basket; service -> fulfilment; service -> model; service -> stall; service -> member; service -> payment_dir;
+  payment_dir -> abstract [style=dotted];
+  abstract -> cash [arrowhead=empty];
+  abstract -> digital [arrowhead=empty];
+  digital -> card [arrowhead=empty]; digital -> qr [arrowhead=empty]; digital -> duit [arrowhead=empty]; digital -> wallet [arrowhead=empty]; digital -> transfer [arrowhead=empty];
+}
