@@ -1,16 +1,18 @@
-"""Main entry point for the Samarahan Community Hawker Hub desktop application."""
+"""Main entry point for the Borneo Heritage Cafe application."""
 from pathlib import Path
 
-from hub.visual_gui import VisualHawkerApp
+from hub.visual_gui import VisualCafeApp
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 
 
 def launch():
-    """Start the desktop food-court system from Python or an existing Jupyter notebook."""
-    app = VisualHawkerApp(PROJECT_ROOT / "data" / "hawker_hub.sqlite3",
-                    PROJECT_ROOT / "assets")
+    """Start the Borneo Heritage Cafe desktop application."""
+    app = VisualCafeApp(
+        PROJECT_ROOT / "data" / "borneo_heritage_cafe.db",
+        PROJECT_ROOT / "assets"
+    )
     app.mainloop()
     return app
 
