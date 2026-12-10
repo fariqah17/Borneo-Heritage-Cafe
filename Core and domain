@@ -1,0 +1,295 @@
+
+# ============================================================
+# BORNEO HERITAGE CAFE
+# MEMBER 1 - CORE DOMAIN MODELS
+# GROUP 23
+# ============================================================
+
+from abc import ABC, abstractmethod
+
+
+# ============================================================
+# 1. MENU ITEM (PARENT / ABSTRACT CLASS)
+# ============================================================
+
+class MenuItem(ABC):
+
+    def __init__(self, name, price, days_until_expiry):
+
+        # Validation
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Item name cannot be empty.")
+
+        if price < 0:
+            raise ValueError("Price cannot be negative.")
+
+        if days_until_expiry < 0:
+            raise ValueError("Expiry days cannot be negative.")
+
+        self._name = name
+        self._price = float(price)
+        self._days_until_expiry = int(days_until_expiry)
+
+    @abstractmethod
+    def prepare(self):
+        pass
+
+    @abstractmethod
+    def get_price(self):
+        pass
+
+    def next_day(self):
+
+        if self._days_until_expiry > 0:
+            self._days_until_expiry -= 1
+
+    @property
+    def name(self):
+        return self._name
+
+    @property
+    def price(self):
+        return self._price
+
+    @property
+    def days_until_expiry(self):
+        return self._days_until_expiry
+
+
+# ============================================================
+# 2. FOOD ITEM (CHILD CLASS)
+# ============================================================
+
+class FoodItem(MenuItem):
+
+    def __init__(self, name, price, days_until_expiry,
+                 spice_level, variant):
+
+        super().__init__(name, price, days_until_expiry)
+
+        if not isinstance(variant, str) or not variant.strip():
+            raise ValueError("Food variation cannot be empty.")
+
+        self.spice_level = spice_level
+        self.variant = variant
+
+    def prepare(self):
+
+        return (
+            f"Preparing {self._name} "
+            f"({self.variant})"
+        )
+
+    def get_price(self):
+
+        return self._price
+
+
+# ============================================================
+# 3. DRINK ITEM (CHILD CLASS)
+# ============================================================
+
+class DrinkItem(MenuItem):
+
+    def __init__(self, name, price, days_until_expiry,
+                 is_iced):
+
+        super().__init__(name, price, days_until_expiry)
+
+        if not isinstance(is_iced, bool):
+            raise ValueError("is_iced must be True or False.")
+
+        self.is_iced = is_iced
+
+    def prepare(self):
+
+        drink_type = "Iced" if self.is_iced else "Hot"
+
+        return f"Preparing {drink_type} drink: {self._name}"
+
+    def get_price(self):
+
+        return self._price
+
+
+# ============================================================
+# 4. CAFE CLASS
+# ============================================================
+
+class Cafe:
+
+    def __init__(self, menu=None):
+
+        self._menu = list(menu) if menu is not None else []
+        self._orders = []
+        self._day = 1
+
+        # Validate menu
+        for item in self._menu:
+
+            if not isinstance(item, MenuItem):
+                raise TypeError(
+                    "Menu must contain MenuItem objects."
+                )
+
+    def display_menu(self):
+
+        print("\n========================================")
+        print("          BORNEO HERITAGE CAFE")
+        print("========================================")
+
+        print("\n---------- FOOD MENU ----------")
+
+        for index, item in enumerate(self._menu, start=1):
+
+            if isinstance(item, FoodItem):
+
+                print(
+                    f"{index}. {item.name} "
+                    f"({item.variant}) "
+                    f"- RM{item.get_price():.2f}"
+                )
+
+        print("\n---------- DRINK MENU ----------")
+
+        for index, item in enumerate(self._menu, start=1):
+
+            if isinstance(item, DrinkItem):
+
+                drink_type = "Iced" if item.is_iced else "Hot"
+
+                print(
+                    f"{index}. {item.name} "
+                    f"({drink_type}) "
+                    f"- RM{item.get_price():.2f}"
+                )
+
+        print("========================================")
+
+    def place_order(self, customer):
+
+        # Order class will be handled by another member
+        from .order import Order
+
+        order = Order(customer)
+
+        self._orders.append(order)
+
+        return order
+
+    def next_day(self):
+
+        self._day += 1
+
+        for item in self._menu:
+            item.next_day()
+
+        # Remove expired menu items
+        self._menu = [
+            item for item in self._menu
+            if item.days_until_expiry > 0
+        ]
+
+    @property
+    def menu(self):
+        return self._menu.copy()
+
+    @property
+    def orders(self):
+        return self._orders.copy()
+
+    @property
+    def day(self):
+        return self._day
+
+
+# ============================================================
+# 5. CREATE BORNEO HERITAGE CAFE MENU
+# ============================================================
+
+def create_menu():
+
+    menu = [
+
+        # LAKSA SARAWAK
+        FoodItem(
+            "Laksa Sarawak", 15.00, 3, "Medium", "Special"
+        ),
+
+        FoodItem(
+            "Laksa Sarawak", 12.00, 3, "Medium", "Ayam"
+        ),
+
+        FoodItem(
+            "Laksa Sarawak", 14.00, 3, "Medium", "Daging"
+        ),
+
+        FoodItem(
+            "Laksa Sarawak", 18.00, 3, "Medium", "Seafood"
+        ),
+
+        # MEE KOLO
+        FoodItem(
+            "Mee Kolo", 9.00, 2, "Mild", "Ayam"
+        ),
+
+        FoodItem(
+            "Mee Kolo", 11.00, 2, "Mild", "Daging"
+        ),
+
+        FoodItem(
+            "Mee Kolo", 6.00, 2, "Mild", "Kosong"
+        ),
+
+        # DRINKS
+        DrinkItem(
+            "Teh C Peng", 4.00, 5, True
+        ),
+
+        DrinkItem(
+            "Kopi O", 3.00, 5, False
+        ),
+
+        DrinkItem(
+            "Teh O Ais", 3.50, 5, True
+        ),
+
+        DrinkItem(
+            "Milo Ais", 4.50, 5, True
+        )
+    ]
+
+    return menu
+
+
+# ============================================================
+# 6. TEST MEMBER 1 CLASSES
+# ============================================================
+
+if __name__ == "__main__":
+
+    cafe = Cafe(create_menu())
+
+    # Display menu
+    cafe.display_menu()
+
+    # Test preparation methods
+    print("\n---------- TEST PREPARATION ----------")
+
+    for item in cafe.menu:
+
+        print(item.prepare())
+
+    # Test price
+    print("\n---------- TEST PRICE ----------")
+
+    for item in cafe.menu:
+
+        print(
+            f"{item.name}: RM{item.get_price():.2f}"
+        )
+
+    # Test next day
+    cafe.next_day()
+
+    print("\nCurrent Cafe Day:", cafe.day)
