@@ -1,6 +1,5 @@
 """
 Borneo Heritage Cafe - Visual GUI
-Group 23 | DNA G23-A0B1-K02
 
 Visual card interface extending CafeApp (VisualCafeApp IS-A CafeApp)
 with PhotoLibrary integration, menu cards, and payment dialog.
@@ -15,10 +14,9 @@ from .models import Currency, Customer, Fulfillment, InvalidOrderError
 
 
 class PhotoLibrary:
-    """Find and load menu photos from the assets folder (UML: PhotoLibrary)."""
-
+    """Find and load menu photos from the assets folder."""
     def __init__(self, root):
-        self.root = Path(root)
+        self.root = Path(root) / "photos"
         self.mapping = {}
         self._images = []
 
@@ -238,12 +236,14 @@ class VisualCafeApp(CafeApp):
         self._render_menu_cards()
 
     def _payment_dialog(self):
-        """Process order placement, Fulfillment, and Payment (UML: _payment_dialog)."""
+        """Process order placement and simulated payment."""
+
         if self.cart is None or not self._order_lines():
             raise InvalidOrderError("Your cart is empty.")
 
         name = self.customer_name_var.get().strip() or "Guest"
         phone = self.customer_phone_var.get().strip() or "0000000000"
+
         if self.current_customer is None:
             self.current_customer = Customer.create_customer(name, phone)
         else:
@@ -251,31 +251,105 @@ class VisualCafeApp(CafeApp):
             self.current_customer.phone = phone
 
         self._selected_mode = self.fulfillment_var.get()
+
         table_str = self.table_var.get().strip()
         table_num = int(table_str) if table_str.isdigit() else None
-        fulfillment = Fulfillment(mode=self._selected_mode, table_number=table_num)
+
+        fulfillment = Fulfillment(
+            mode=self._selected_mode,
+            table_number=table_num
+        )
+
         if hasattr(self.cart, "fulfillment"):
             self.cart.fulfillment = fulfillment
 
-        self.service.place_order(self.current_customer, self.cart)
-        total = self.cart.calculate_total()
-        if hasattr(fulfillment, "delivery_fee"):
-            total += fulfillment.delivery_fee()
+        total = self.cart.calculate_total() + fulfillment.delivery_fee()
+        method = self.payment_var.get()
 
-        instructions = self.service.process_payment(
+        self.service.place_order(
+            self.current_customer,
             self.cart,
-            self.payment_var.get(),
-            total,
+            fulfillment
         )
 
+        if method == "QR Pay":
+            self._qr_payment_popup(total)
+            return
+
+        instructions = self.service.process_payment(
+            self.cart, method, total
+        )
+
+        self._finish_payment(total, instructions)
+
+
+    def _finish_payment(self, total, instructions):
         oid = self._order_id()
+
         messagebox.showinfo(
             "Order confirmed",
             f"Order #{oid} confirmed!\n\n"
             f"Customer: {self.current_customer.name}\n"
             f"Mode: {self._selected_mode}\n"
-            f"Total: {Currency.format(total)}\n\n{instructions}",
+            f"Total: {Currency.format(total)}\n\n"
+            f"{instructions}",
         )
+
         self.cart = None
         self._refresh_menu_cards()
         self.show_page("Order operations")
+
+    def _qr_payment_popup(self, total):
+        """Display a scannable demo QR code."""
+
+        import qrcode
+        from PIL import ImageTk
+
+        oid = self._order_id()
+
+        popup = tk.Toplevel(self)
+        popup.title("QR Demo Payment")
+        popup.geometry("420x570")
+        popup.configure(bg=BG)
+        popup.transient(self)
+        popup.grab_set()
+
+        tk.Label(popup, text="BORNEO HERITAGE CAFE", font=("Arial", 16, "bold"), bg=BG, fg=TEAL).pack(pady=(20, 5))
+        tk.Label(popup, text=f"ORDER #{oid}", font=("Arial", 11, "bold"), bg=BG, fg=NAVY).pack(pady=5)
+        tk.Label(popup, text=Currency.format(total), font=("Arial", 23, "bold"), bg=BG, fg=TEAL).pack(pady=10)
+        demo_data = (
+            f"BORNEO HERITAGE CAFE DEMO PAYMENT | "
+            f"ORDER {oid} | AMOUNT {Currency.format(total)} | "
+            f"NOT A REAL PAYMENT"
+        )
+
+        qr = qrcode.QRCode(version=1, box_size=8, border=4)
+        qr.add_data(demo_data)
+        qr.make(fit=True)
+
+        qr_image = qr.make_image(fill_color="black", back_color="white").convert("RGB")
+        qr_photo = ImageTk.PhotoImage(qr_image)
+
+        image_label = tk.Label(popup, image=qr_photo, bg=BG)
+        image_label.image = qr_photo
+        image_label.pack(pady=10)
+
+        tk.Label(popup, text="DEMO QR ONLY - NOT BANK PAYMENT", font=("Arial", 9, "bold"), bg=BG, fg=RED).pack(pady=5)
+
+        def confirm_payment():
+            instructions = self.service.process_payment(self.cart, "QR Pay", total)
+            popup.destroy()
+            self._finish_payment(total, instructions)
+
+        def leave_unpaid():
+            popup.destroy()
+            messagebox.showinfo("Order saved", f"Order #{oid} saved.\n" "Payment status: Awaiting Payment.\n" "Please pay at the cashier.")
+            self.cart = None
+            self._refresh_menu_cards()
+            self.show_page("Order operations")
+
+        confirm_btn = tk.Button(popup, text="CONFIRM DEMO PAYMENT", command=confirm_payment, bg=TEAL, fg=WHITE, font=("Arial", 10, "bold"), padx=12, pady=10)
+        confirm_btn.pack(fill="x", padx=35, pady=(12, 6))
+        cashier_btn = tk.Button(popup, text="LEAVE UNPAID / PAY AT CASHIER", command=leave_unpaid, bg=NAVY, fg=WHITE, font=("Arial", 9, "bold"), padx=12,
+        pady=9)
+        cashier_btn.pack(fill="x", padx=35, pady=5)

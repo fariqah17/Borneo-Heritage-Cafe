@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Borneo Heritage Cafe | Order Online</title>
+<style>
+:root{--wine:#541c2b;--burgundy:#762d40;--gold:#c9a66b;--cream:#fbf6ef;--ink:#30252a;--muted:#806f70;--line:#eadfd8}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--cream);font:14px/1.5 system-ui,sans-serif;color:var(--ink)}
+button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+header{background:linear-gradient(135deg,var(--wine),#35141f);color:#fff;padding:25px 19px 28px}.hero{max-width:1050px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header small{font-size:11px;letter-spacing:2px;color:#e8c994;font-weight:800}header h1{margin:5px 0;font-family:Georgia,serif;font-size:30px}header p{margin:0;color:#f0dfe0}
+.pill{background:#ffffff18;border:1px solid #ffffff40;padding:7px 11px;border-radius:30px;font-size:11px;font-weight:700}
+main{max-width:1050px;margin:auto;padding:16px 13px 115px}.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 4px 24px #3a1c240a}
+h2{font-family:Georgia,serif;font-size:21px;margin:3px 0 6px;color:var(--wine)}.hint{font-size:12px;color:var(--muted)}
+.foodgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:14px}.dish{border:1px solid var(--line);border-radius:15px;overflow:hidden;background:#fff}
+.dish-art{height:112px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f2e4d2,#e8d0bd);font-size:48px}
+.dish .copy{padding:11px}.dish strong{display:block;line-height:1.3;min-height:36px}.bottom{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:6px}
+.money{font-weight:850;color:var(--burgundy)}.add{padding:8px 11px;color:#fff;background:var(--burgundy);border:0;border-radius:9px;font-weight:800}
+.basketline{border-bottom:1px solid var(--line);padding:11px 0;display:flex;align-items:center;gap:10px}.basketline .meta{flex:1}
+.qty{background:#f5edf0;color:var(--wine);border:0;border-radius:7px;padding:5px 10px;font-weight:700}
+label{display:block;font-size:11px;font-weight:800;letter-spacing:.25px;color:var(--wine)}input,select{display:block;width:100%;background:#fff;border:1px solid #d9cbd0;padding:11px;border-radius:10px;margin:6px 0 13px;color:#39282d}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.total{display:flex;justify-content:space-between;margin:18px 0;font-size:20px;font-weight:800;color:var(--wine)}
+.primary{background:var(--gold);border:0;color:#35141f;padding:13px 15px;border-radius:11px;font-weight:850;width:100%}.secondary{background:#f4edf0;border:0;color:var(--wine);padding:9px 12px;border-radius:10px;font-weight:800}
+#message{display:none;padding:13px;border-radius:12px;white-space:pre-wrap;margin-top:12px}#message.ok{display:block;background:#eaf6f0;color:#1a6a44}#message.err{display:block;background:#fff0eb;color:#a54332}
+.dock{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid var(--line);padding:11px 16px;box-shadow:0 -5px 20px #351a3812;display:flex;justify-content:space-between;align-items:center;gap:12px}.dock b{color:var(--wine)}.dock button{width:auto}.muted{color:var(--muted)}
+@media(min-width:740px){.foodgrid{grid-template-columns:repeat(4,1fr)}.dish-art{height:145px}}
+.dish-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+</style></head><body>
+<header><div class="hero"><div><small>SARAWAK TRADITIONAL CUISINE</small><h1>BORNEO HERITAGE CAFE</h1><p>Discover the taste of Sarawak</p></div><span class="pill">ORDER ONLINE</span></div></header>
+<main>
+<section class="panel"><h2>Explore Our Menu</h2><p class="hint">Choose your favourites and add them to your basket.</p><div id="menu" class="foodgrid"><p class="hint">Loading menu...</p></div></section>
+<section class="panel" id="checkout"><h2>Your Basket <span id="count" class="hint"></span></h2><div id="cart"></div>
+<div class="two">
+<label>CUSTOMER NAME<input id="name" autocomplete="name" placeholder="Your name" required></label>
+<label>PHONE NUMBER<input id="phone" autocomplete="tel" placeholder="Phone number" required></label>
+<label>FULFILLMENT<select id="fulfillment"><option value="Takeaway">Takeaway</option><option value="Table service">Dine-in</option></select></label>
+<label>TABLE NUMBER<input id="table" type="number" min="1" placeholder="For dine-in only"></label>
+<label>PAYMENT METHOD<select id="payment"></select></label></div>
+<p class="hint">Dine-in includes RM2.00 service charge. Takeaway has no additional charge. Payment is completed at the cashier.</p>
+<div class="total"><span>Estimated total</span><span id="total">RM 0.00</span></div><button id="place" class="primary">PLACE ORDER</button><div id="message" role="status"></div></section>
+<section class="panel"><h2>Track Your Order</h2><div class="two"><input id="tracking" type="number" min="1" placeholder="Order ID"><button id="track" class="secondary">CHECK STATUS</button></div><p id="trackResult" class="hint"></p></section>
+</main><div class="dock"><b id="dockTotal">Basket: RM 0.00</b><button class="primary" onclick="document.getElementById('checkout').scrollIntoView({behavior:'smooth'})">VIEW BASKET ↓</button></div>
+<script>
+const state={items:[],cart:{}};const $=id=>document.getElementById(id);const fmt=c=>`RM ${(c/100).toFixed(2)}`;
+function safe(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function req(url,opt){const r=await fetch(url,opt);let data={};try{data=await r.json()}catch(e){}if(!r.ok)throw Error(data.error||'Unable to complete request');return data}
+function showMessage(s,ok){const e=$('message');e.className=ok?'ok':'err';e.textContent=s}
+function photoUrl(name) {
+    const photos = {
+    "laksa sarawak (special)": "laksa_sarawak_(Special).jpg",
+    "laksa sarawak (ayam)": "laksa_sarawak_(ayam).jpg",
+    "laksa sarawak (daging)": "laksa_sarawak_(Daging).jpg",
+    "laksa sarawak (seafood)": "laksa_sarawak_(Seafood).jpg",
+
+    "mee kolo (ayam)": "mee_kolo_(Ayam).jpg",
+    "mee kolo (daging)": "mee_kolo_(Daging).jpg",
+    "mee kolo (kosong)": "mee_kolo_(Kosong).jpg",
+
+    "kopi o (hot)": "kopi_o_(hot).jpg",
+    "teh c peng (iced)": "teh_c_peng_(iced).jpg",
+    "teh o ais (iced)": "teh_o_ais_(iced).jpg",
+    "milo ais (iced)": "milo_ais_(iced).jpg"
+};
+
+    const filename = photos[String(name).toLowerCase()];
+    return filename ? "/photos/" + encodeURIComponent(filename) : "";
+}    
+function renderMenu(){$('menu').innerHTML=state.items.length?state.items.map(it=>`<article class="dish"><div class="dish-art">
+    <img src="${photoUrl(it.name)}"
+         alt="${safe(it.name)}"
+         onerror="this.style.display='none'">
+</div><div class="copy"><strong>${safe(it.name)}</strong><div class="bottom"><span class="money">${fmt(it.price_cents)}</span><button class="add" ${it.available&&it.stock>0?'':'disabled'} onclick="addItem(${it.item_id})">${it.available&&it.stock>0?'+ ADD':'SOLD OUT'}</button></div><small class="muted">${it.stock} available</small></div></article>`).join(''):'<p class="hint">No menu items are currently available.</p>'}
+function addItem(id){const it=state.items.find(x=>x.item_id===id);if(!it)return;const q=state.cart[id]?.quantity||0;if(q>=Math.min(Number(it.stock),20))return showMessage('Maximum available quantity reached.',false);state.cart[id]={...it,quantity:q+1};renderCart()}
+function adjust(id,n){if(!state.cart[id])return;state.cart[id].quantity+=n;if(state.cart[id].quantity<=0)delete state.cart[id];renderCart()}
+function renderCart(){const items=Object.values(state.cart),qty=items.reduce((n,x)=>n+x.quantity,0);$('count').textContent=qty?`(${qty} items)`:'';$('cart').innerHTML=items.length?items.map(x=>`<div class="basketline"><div class="meta"><b>${safe(x.name)}</b><br><small class="muted">${fmt(x.price_cents)} × ${x.quantity}</small></div><button class="qty" onclick="adjust(${x.item_id},-1)">−</button><b>${x.quantity}</b><button class="qty" onclick="adjust(${x.item_id},1)">+</button></div>`).join(''):'<p class="hint">Your basket is empty. Add something from the menu.</p>';const sub=items.reduce((n,x)=>n+x.quantity*x.price_cents,0),fee=$('fulfillment').value==='Table service'?200:0;$('total').textContent=fmt(sub+fee);$('dockTotal').textContent=`${qty} items · ${fmt(sub+fee)}`}
+async function init(){try{const out=await req('/api/menu');state.items=out.items||[];renderMenu();const p=await req('/api/payments');$('payment').innerHTML=(p.methods||[]).map(x=>`<option value="${safe(x)}">${safe(x)}</option>`).join('');renderCart()}catch(e){showMessage(e.message,false);$('menu').innerHTML='<p class="hint">Could not load menu. Check that the mobile server is running.</p>'}}
+$('fulfillment').onchange=()=>{if($('fulfillment').value!=='Table service')$('table').value='';renderCart()};
+$('place').onclick=async()=>{const b=$('place');b.disabled=true;try{const lines=Object.values(state.cart);if(!lines.length)throw Error('Please add at least one menu item.');if(!$('name').value.trim()||!$('phone').value.trim())throw Error('Please enter your name and phone number.');if($('fulfillment').value==='Table service'&&!$('table').value)throw Error('Please enter your table number for dine-in.');const payload={name:$('name').value.trim(),phone:$('phone').value.trim(),items:lines.map(x=>({item_id:x.item_id,quantity:x.quantity})),fulfillment:$('fulfillment').value,table_number:$('table').value||null,payment_method:$('payment').value};const result=await req('/api/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});state.cart={};renderCart();showMessage(`Order ${result.order_id} placed. Total: ${result.total}. Status: ${result.status}.\n${result.message}`,true);const fresh=await req('/api/menu');state.items=fresh.items||[];renderMenu()}catch(e){showMessage(e.message,false)}finally{b.disabled=false}};
+$('track').onclick=async()=>{try{const o=await req('/api/order-status?order_id='+encodeURIComponent($('tracking').value));$('trackResult').textContent=`Order ${o.order_id} — ${o.status} — ${fmt(o.total_cents)}`}catch(e){$('trackResult').textContent=e.message}};
+init();
+</script></body></html>

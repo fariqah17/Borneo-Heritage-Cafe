@@ -1,6 +1,5 @@
 """
 BORNEO HERITAGE CAFE - DATABASE
-GROUP 23
 
 SQLite database layer for Cafe, MenuItem, Customer, Order and Payment records.
 The public UML methods are db_path, connect(write) and query(sql, args).

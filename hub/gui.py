@@ -1,5 +1,6 @@
 """Tkinter desktop application for Borneo Heritage Cafe (Group 23)."""
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 from tkinter import messagebox, ttk
 from PIL import Image, ImageTk, ImageOps
@@ -233,9 +234,14 @@ class CafeApp(tk.Tk):
         self.title_block(parent, "A Taste of Borneo", "Discover Sarawak dishes, local favourites and traditional heritage drinks.")
         hero = tk.Frame(parent, bg=NAVY, padx=27, pady=23)
         hero.pack(fill="x", pady=(0, 17))
-        self.label(hero, "Where Tradition Meets Every Taste.", 18, WHITE, True, NAVY).pack(anchor="w")
-        self.label(hero, "Explore the authentic taste of Sarawak. Browse our menu, discover local favourites, and enjoy a delightful dining experience with every order.", 10, "#F7F0E4", bg=NAVY, wraplength=900, justify="left").pack(anchor="w", pady=(8, 15))
-        self.button(hero, "EXPLORE OUR MENU", lambda: self.show_page("Explore menu"), primary=True).pack(anchor="w")
+        hero_photo = self.photos.image("banner_photo", size=(300, 190))
+        if hero_photo:
+            photo_label = tk.Label(hero, image=hero_photo, bg=NAVY)
+            photo_label.image = hero_photo
+            photo_label.pack(side="right", padx=15, pady=10)
+            self.label(hero, "Where Tradition Meets Every Taste.", 18, WHITE, True, NAVY).pack(anchor="w")
+            self.label(hero, "Explore the authentic taste of Sarawak. Browse our menu, discover local favourites, and enjoy a delightful dining experience with every order.", 10, "#F7F0E4", bg=NAVY, wraplength=900, justify="left").pack(anchor="w", pady=(8, 15))
+            self.button(hero, "EXPLORE OUR MENU", lambda: self.show_page("Explore menu"), primary=True).pack(anchor="w")
     
         menu_items = self.service.get_available_menu()
         orders = getattr(self.service.cafe, "orders", [])
@@ -297,6 +303,18 @@ class CafeApp(tk.Tk):
         tk.Label(right_wrap, textvariable=self._cart_summary, font=(FONT, 15, "bold"),
                  fg=NAVY, bg=WHITE).pack(side="bottom", anchor="w", padx=18, pady=(0, 4))
         self.label(right_wrap, "TOTAL PAYABLE", 8, MUTED, True).pack(side="bottom", anchor="w", padx=18)
+        # Fixed payment method area
+        payment_frame = tk.Frame(right_wrap, bg=WHITE, padx=18, pady=6)
+        payment_frame.pack(side="bottom", fill="x")
+        self.label(payment_frame, "PAYMENT METHOD", 9, MUTED, True).pack(anchor="w")
+        payment_keys = list(self.service.payments.payments.keys())
+        self.payment_var.set(payment_keys[0] if payment_keys else "Cash")
+        ttk.Combobox(payment_frame, values=payment_keys, textvariable=self.payment_var, state="readonly", width=27 ).pack(fill="x", pady=(5, 2))
+        # Fixed table number area
+        table_frame = tk.Frame(right_wrap, bg=WHITE, padx=18, pady=6)
+        table_frame.pack(side="bottom", fill="x")
+        self.label(table_frame, "TABLE NUMBER (FOR DINE-IN)",9, MUTED, True).pack(anchor="w")
+        self.entry(table_frame, self.table_var).pack(fill="x", ipady=9)
         right_scroll = ScrollArea(right_wrap, WHITE)
         right_scroll.pack(fill="both", expand=True)
         right = tk.Frame(right_scroll.inner, bg=WHITE, padx=18, pady=15)
@@ -310,6 +328,10 @@ class CafeApp(tk.Tk):
         self.label(right, "CHECKOUT DETAILS", 14, NAVY, True).pack(anchor="w", pady=(0, 10))
         self.label(right, "Customer name", 9, MUTED, True).pack(anchor="w", pady=(6, 2))
         self.entry(right, self.customer_name_var).pack(fill="x", ipady=9)
+        self.label(right, "Fulfillment mode", 9, MUTED, True).pack(anchor="w", pady=(11, 2))
+        mode_box = ttk.Combobox(right, values=["Takeaway", "Dine-in"], state="readonly", textvariable=self.fulfillment_var, width=27)
+        mode_box.pack(fill="x")
+        mode_box.bind("<<ComboboxSelected>>", lambda _e: self._redraw_cart())
         self.label(right, "Phone number (optional)", 9, MUTED, True).pack(anchor="w", pady=(11, 2))
         self.entry(right, self.customer_phone_var).pack(fill="x", ipady=9)
         self.label(right, "Fulfillment mode", 9, MUTED, True).pack(anchor="w", pady=(11, 2))
@@ -317,12 +339,6 @@ class CafeApp(tk.Tk):
                                 textvariable=self.fulfillment_var, width=27)
         mode_box.pack(fill="x")
         mode_box.bind("<<ComboboxSelected>>", lambda _e: self._redraw_cart())
-        self.label(right, "Table number (for Dine-in)", 9, MUTED, True).pack(anchor="w", pady=(11, 2))
-        self.entry(right, self.table_var).pack(fill="x", ipady=9)
-        self.label(right, "Payment method", 9, MUTED, True).pack(anchor="w", pady=(11, 2))
-        payment_keys = list(getattr(self.service.payments, "payments", {})) or ["Cash", "Card", "QR", "Wallet"]
-        ttk.Combobox(right, values=payment_keys, state="readonly",
-                     textvariable=self.payment_var, width=27).pack(fill="x")
         tk.Frame(right, bg=LINE, height=1).pack(fill="x", pady=14)
         self.label(right, "NOTE: All payments are simulated.", 9, RED, wraplength=300, justify="left").pack(anchor="w")
 
@@ -387,15 +403,46 @@ class CafeApp(tk.Tk):
         table.pack(fill="both", expand=True)
 
     def page_mobile(self, parent):
-        self.title_block(parent, "QR mobile ordering", "Start the mobile ordering server on the same Wi-Fi network.")
+        self.title_block(parent, "QR mobile ordering", "Scan the QR code using your phone to order.")
+
         port = self.mobile.start()
         address = f"http://{local_ip()}:{port}"
+
         panel = self.card(parent)
         panel.pack(fill="x")
-        self.label(panel, "MOBILE ORDERING SERVER", 12, NAVY, True).pack(anchor="w")
-        self.label(panel, address, 12, TEAL, True).pack(anchor="w", pady=10)
-        self.button(panel, "Open mobile ordering", lambda: __import__("webbrowser").open(address), primary=True).pack(anchor="w")
 
+        self.label(panel, "MOBILE ORDERING SERVER", 12, NAVY, True).pack(anchor="w")
+
+        self.label(panel, address, 12, TEAL, True).pack(anchor="w", pady=10)
+
+        try:
+            import qrcode
+            from PIL import ImageTk
+
+            qr_image = qrcode.make(address)
+            qr_image = qr_image.resize((220, 220))
+            qr_photo = ImageTk.PhotoImage(qr_image)
+
+            qr_label = tk.Label(panel, image=qr_photo, bg=WHITE)
+            qr_label.image = qr_photo
+            qr_label.pack(pady=10)
+
+            self.label(panel, "SCAN TO ORDER", 12, NAVY, True).pack()
+
+        except Exception as error:
+            self.label(
+                panel,
+                f"QR Code error: {error}",
+                10, RED
+            ).pack()
+            
+        self.button(
+            panel,
+            "Open mobile ordering",
+            lambda: webbrowser.open(address),
+            primary=True
+        ).pack(anchor="w", pady=10)
+        
     def _notify(self, message):
         self.status_text.set(f"READY  •  {message}")
 

@@ -5,7 +5,6 @@ an explanation of how the classes demonstrate the course's R1–R10 concepts.
 """
 # ============================================================
 # BORNEO HERITAGE CAFE
-# GROUP 23 - MODELS
 # ============================================================
 
 from abc import ABC, abstractmethod

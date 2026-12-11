@@ -8,103 +8,10 @@ import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
+from pathlib import Path
 
 
-MOBILE_HTML = """<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Borneo Heritage Cafe</title>
-<style>
-body{font-family:Arial,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;background:#f5f3ed;color:#29251f}
-h1{color:#4a3426}.menu-item{background:white;padding:14px;margin:10px 0;border-radius:10px}
-button{background:#536b45;color:white;border:0;padding:11px 18px;border-radius:7px;cursor:pointer}
-input,select{padding:9px;margin:5px;border:1px solid #ccc;border-radius:6px}
-#message{white-space:pre-wrap;margin-top:16px}
-</style>
-</head>
-<body>
-<h1>Borneo Heritage Cafe</h1>
-<p>Sarawak Traditional Food Ordering</p>
-<div id="menu">Loading menu...</div>
-
-<h2>Customer Details</h2>
-<input id="name" placeholder="Customer name" required>
-<input id="phone" placeholder="Phone number" required>
-
-<h2>Fulfillment</h2>
-<select id="fulfillment">
-  <option value="Self-collection">Self-collection</option>
-  <option value="Table service">Table service</option>
-</select>
-<input id="table" type="number" min="1" placeholder="Table number (for table service)">
-
-<h2>Payment</h2>
-<select id="payment"></select>
-<button onclick="submitOrder()">Place Order</button>
-<div id="message"></div>
-
-<script>
-let menuItems = [];
-
-async function loadMenu(){
-  const response = await fetch('/api/menu');
-  const data = await response.json();
-  menuItems = data.items || [];
-  document.getElementById('menu').innerHTML = menuItems.map(item => `
-    <div class="menu-item">
-      <b>${item.name}</b><br>
-      RM ${(item.price_cents/100).toFixed(2)}<br>
-      Available stock: ${item.stock}<br>
-      Quantity:
-      <input type="number" min="0" max="${item.stock}" value="0"
-             id="qty-${item.item_id}">
-    </div>`).join('');
-}
-
-async function loadPayments(){
-  const response = await fetch('/api/payments');
-  const data = await response.json();
-  document.getElementById('payment').innerHTML =
-    (data.methods || []).map(method =>
-      `<option value="${method}">${method}</option>`).join('');
-}
-
-async function submitOrder(){
-  const items = menuItems.map(item => ({
-    item_id: item.item_id,
-    quantity: Number(document.getElementById('qty-'+item.item_id).value)
-  })).filter(item => item.quantity > 0);
-
-  const payload = {
-    name: document.getElementById('name').value.trim(),
-    phone: document.getElementById('phone').value.trim(),
-    items: items,
-    fulfillment: document.getElementById('fulfillment').value,
-    table_number: document.getElementById('table').value || null,
-    payment_method: document.getElementById('payment').value
-  };
-
-  const response = await fetch('/api/order', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(payload)
-  });
-  const result = await response.json();
-
-  document.getElementById('message').textContent = response.ok
-    ? `Order ${result.order_id} placed. Total: ${result.total}. Status: ${result.status}.\\n${result.payment_instructions}`
-    : (result.error || 'Unable to place order.');
-
-  if(response.ok) loadMenu();
-}
-
-loadMenu();
-loadPayments();
-</script>
-</body>
-</html>"""
+MOBILE_HTML = Path(__file__).with_name("borneo_heritage_mobile_ui.html").read_text(encoding="utf-8")
 
 
 def local_ip():
@@ -164,6 +71,32 @@ class MobileServer:
                     elif path == "/health":
                         self.send_json({"ok": True, "system": service.cafe.name})
 
+                    elif path.startswith("/photos/"):
+                        from pathlib import Path
+                        from urllib.parse import unquote
+                        import mimetypes
+
+                        filename = Path(unquote(path)).name
+
+                        photo_root = Path("assets") / "photos"
+
+                        photo_path = photo_root / filename
+
+                        if (photo_path.is_file()
+                            and photo_path.suffix.lower()
+                            in (".jpg", ".jpeg", ".png")):
+                            body = photo_path.read_bytes()
+
+                            self.send_response(200)
+                            self.send_header("Content-Type",mimetypes.guess_type(filename)[0]or "image/jpeg")
+                            self.send_header("Content-Length", str(len(body)))
+                            self.end_headers()
+                            self.wfile.write(body)
+
+                        else:
+                            self.send_json({"error": "Photo not found."}, 404)
+
+
                     elif path == "/api/menu":
                         menu = []
                         for item in service.get_available_menu():
@@ -183,22 +116,20 @@ class MobileServer:
                         })
 
                     elif path == "/api/order-status":
-                        from .models import PaymentError, InvalidOrderError
                         from urllib.parse import parse_qs
                         query = parse_qs(urlparse(self.path).query)
                         order_id = query.get("order_id", [""])[0]
-                        order = next(
-                            (o for o in service.cafe.orders
-                             if str(o._order_id) == str(order_id)),
-                            None
-                        )
-                        if order is None:
+                        rows = service.db.query(
+                            "SELECT order_id, status, total_cents FROM orders WHERE order_id=?",
+                            (order_id,))
+                        if not rows:
                             self.send_json({"error": "Order not found."}, 404)
                         else:
+                            order = rows[0]
                             self.send_json({
-                                "order_id": order._order_id,
-                                "status": order._status,
-                                "total_cents": order.calculate_total()
+                            "order_id": order["order_id"],
+                            "status": order["status"],
+                            "total_cents": order["total_cents"]
                             })
                     else:
                         self.send_json({"error": "Not found."}, 404)
@@ -266,23 +197,23 @@ class MobileServer:
                             )
                         fulfillment = Fulfillment(mode, int(table_number))
                     else:
-                        fulfillment = Fulfillment("Self-collection")
+                        fulfillment = Fulfillment("Takeaway")
 
                     order._fulfillment = fulfillment
-                    service.place_order(customer, order)
+                    service.place_order(customer, order, fulfillment)
 
-                    payment_method = str(payload.get("payment_method", ""))
-                    amount = order.calculate_total()
-                    instructions = service.process_payment(
-                        order, payment_method, amount
+                    rows = service.db.query(
+                        "SELECT total_cents FROM orders WHERE order_id=?",
+                        (order.database_id,)
                     )
+                    amount = rows[0]["total_cents"]
 
                     self.send_json({
-                        "order_id": order._order_id,
+                        "order_id": order.database_id,
                         "total_cents": amount,
                         "total": f"RM {amount / 100:.2f}",
                         "status": order._status,
-                        "payment_instructions": instructions
+                        "message": "Please proceed to the cashier for payment."
                     }, 201)
 
                 except (ValueError, TypeError, InvalidOrderError, PaymentError) as exc:
